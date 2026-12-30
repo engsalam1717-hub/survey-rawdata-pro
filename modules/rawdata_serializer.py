@@ -118,6 +118,8 @@ class RawDataSerializer:
         body += b"\x12\x00"
         body += struct.pack("<d", point.easting)
         body += X01_RECORD_SUFFIX
+        if len(body) > 255:
+            raise RawDataError(f"X01 record for point '{point.point_name}' exceeds 255-byte length limit ({len(body)} bytes).")
         return bytes([len(body)]) + bytes(body)
 
     @staticmethod
@@ -129,6 +131,8 @@ class RawDataSerializer:
         body += struct.pack("<I", point_id)
         body += name_bytes
         body += X01_NAME_SUFFIX
+        if len(body) > 255:
+            raise RawDataError(f"X01 name entry for point '{point.point_name}' exceeds 255-byte length limit ({len(body)} bytes).")
         return bytes([len(body)]) + bytes(body)
 
     @staticmethod

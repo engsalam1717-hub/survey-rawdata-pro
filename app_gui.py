@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import subprocess
@@ -9,6 +10,8 @@ from dataclasses import asdict
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Callable
+
+logger = logging.getLogger(__name__)
 
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
@@ -217,8 +220,8 @@ class TextImportDialog(tk.Toplevel):
         try:
             self.text.delete("1.0", "end")
             self.text.insert("1.0", self.clipboard_get())
-        except Exception:
-            pass
+        except tk.TclError as exc:
+            logger.debug("Clipboard unavailable in paste dialog: %s", exc)
 
     def _ok(self) -> None:
         value = self.text.get("1.0", "end").strip()
@@ -351,8 +354,8 @@ class ConversionConsole(tk.Toplevel):
         try:
             self.text.delete("1.0", "end")
             self.text.insert("1.0", self.clipboard_get())
-        except Exception:
-            pass
+        except tk.TclError as exc:
+            logger.debug("Clipboard unavailable in converter dialog: %s", exc)
 
     def _convert(self, mode: str) -> None:
         text = self.text.get("1.0", "end").strip()
@@ -456,16 +459,16 @@ class SurveyRawDataProApp(tk.Tk):
         try:
             if ico_path.exists():
                 self.iconbitmap(default=str(ico_path))
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Could not apply ICO window icon: %s", exc)
         try:
             if png_path.exists():
                 img = Image.open(png_path)
                 img.thumbnail((64, 64))
                 self._app_icon_photo = ImageTk.PhotoImage(img)
                 self.iconphoto(True, self._app_icon_photo)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Could not apply PNG window icon: %s", exc)
 
     def _initial_template_dir(self) -> str:
         saved = get_default_template()
@@ -1253,7 +1256,8 @@ class SurveyRawDataProApp(tk.Tk):
                 self._apply_project_payload(session)
                 self.status_var.set("Recovered last session automatically.")
             except Exception:
-                pass
+                logger.exception("Failed to recover last session")
+                self.status_var.set("Could not recover last session.")
 
     def _save_runtime_state(self) -> None:
         save_settings({
@@ -1270,7 +1274,8 @@ class SurveyRawDataProApp(tk.Tk):
                 self._save_runtime_state()
                 self.status_var.set("Session autosaved.")
             except Exception:
-                pass
+                logger.exception("Session autosave failed")
+                self.status_var.set("Session autosave failed.")
         self.after(30000, self._autosave_tick)
 
     def _mark_dirty(self) -> None:
@@ -1286,10 +1291,11 @@ class SurveyRawDataProApp(tk.Tk):
         try:
             self._save_runtime_state()
         except Exception:
-            pass
+            logger.exception("Failed to save session state on close")
         self.destroy()
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     app = SurveyRawDataProApp()
     app.mainloop()

@@ -29,7 +29,7 @@ class GeographicCoordinate:
     longitude: float
 
 
-ZONE_RE = re.compile(r"(?P<num>\d{1,2})\s*(?P<hem>[NnSs]|North|South)?")
+ZONE_RE = re.compile(r"(?P<num>\d{1,2})\s*(?P<hem>North|South|[NnSs])?", re.IGNORECASE)
 
 
 def parse_zone_string(zone_text: str | None) -> tuple[int | None, str | None]:
@@ -41,7 +41,7 @@ def parse_zone_string(zone_text: str | None) -> tuple[int | None, str | None]:
         return None, None
     num = int(m.group("num"))
     hem_raw = (m.group("hem") or "").strip().lower()
-    if hem_raw in {"n", "north", ""}:
+    if hem_raw in {"n", "north"}:
         hemisphere = "N"
     elif hem_raw in {"s", "south"}:
         hemisphere = "S"

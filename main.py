@@ -74,7 +74,7 @@ def main() -> None:
         kml_include_polygon=not args.kml_points_only,
     )
 
-    zip_path = build_output_package(
+    zip_path, _ = build_output_package(
         template_dir=Path(args.template_dir),
         output_root=Path(args.output_dir),
         settings=settings,
