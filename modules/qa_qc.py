@@ -75,14 +75,35 @@ def _segments(points: list[SurveyPoint]) -> list[tuple[SurveyPoint, SurveyPoint,
     return [(a, b, idx + 1) for idx, (a, b) in enumerate(pairs)]
 
 
-def _ccw(ax: float, ay: float, bx: float, by: float, cx: float, cy: float) -> bool:
-    return (cy - ay) * (bx - ax) > (by - ay) * (cx - ax)
+def _orientation(ax: float, ay: float, bx: float, by: float, cx: float, cy: float, eps: float = 1e-9) -> int:
+    cross = (by - ay) * (cx - ax) - (bx - ax) * (cy - ay)
+    if abs(cross) <= eps:
+        return 0
+    return 1 if cross > 0 else -1
+
+
+def _on_segment_strict_overlap(a1: tuple[float, float], a2: tuple[float, float], b1: tuple[float, float], b2: tuple[float, float], eps: float = 1e-9) -> bool:
+    if abs(a2[0] - a1[0]) >= abs(a2[1] - a1[1]):
+        lo_a, hi_a = sorted((a1[0], a2[0]))
+        lo_b, hi_b = sorted((b1[0], b2[0]))
+    else:
+        lo_a, hi_a = sorted((a1[1], a2[1]))
+        lo_b, hi_b = sorted((b1[1], b2[1]))
+    return min(hi_a, hi_b) - max(lo_a, lo_b) > eps
 
 
 def _segments_intersect(a1, a2, b1, b2) -> bool:
     if a1 == b1 or a1 == b2 or a2 == b1 or a2 == b2:
         return False
-    return _ccw(*a1, *b1, *b2) != _ccw(*a2, *b1, *b2) and _ccw(*a1, *a2, *b1) != _ccw(*a1, *a2, *b2)
+    o1 = _orientation(*a1, *a2, *b1)
+    o2 = _orientation(*a1, *a2, *b2)
+    o3 = _orientation(*b1, *b2, *a1)
+    o4 = _orientation(*b1, *b2, *a2)
+    if o1 != o2 and o3 != o4 and 0 not in (o1, o2, o3, o4):
+        return True
+    if o1 == 0 and o2 == 0 and o3 == 0 and o4 == 0:
+        return _on_segment_strict_overlap(a1, a2, b1, b2)
+    return False
 
 
 def analyze_raw_rows(rows: Iterable[dict[str, str]], *, input_mode: str, points: list[SurveyPoint]) -> QAQCReport:
@@ -132,7 +153,7 @@ def analyze_raw_rows(rows: Iterable[dict[str, str]], *, input_mode: str, points:
         lengths = [_distance(a, b) for a, b, _ in _segments(points)]
         if lengths:
             med = median(lengths)
-            threshold = max(med * 5.0, med + 1000.0) if med > 0 else 1000.0
+            threshold = max(med * 5.0, 100.0) if med > 0 else 100.0
             for (a, b, seg_index), length in zip(_segments(points), lengths):
                 if length > threshold:
                     outlier_count += 1
